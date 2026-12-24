@@ -1,0 +1,27 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Unzip and build
+        run: |
+          unzip -o files.zip -d src
+          inner=$(find src -name 'app-0.0.0.0-v2*.zip' | head -1)
+          if [ -z "$inner" ]; then inner=$(find src -name '*.zip' | head -1); fi
+          if [ -n "$inner" ]; then unzip -o "$inner" -d src/project; fi
+          settings=$(find src -name settings.gradle.kts | sort -r | head -1)
+          if [ -z "$settings" ]; then echo "Project not found"; find src; exit 1; fi
+          gradle -p "$(dirname "$settings")" assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-apk
+          path: src/**/outputs/apk/debug/*.apk
